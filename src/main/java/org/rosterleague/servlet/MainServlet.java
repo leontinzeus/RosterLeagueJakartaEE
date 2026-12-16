@@ -27,6 +27,7 @@ public class MainServlet extends HttpServlet {
 
         getSomeInfo();
         getMoreInfo();
+        getStandingsAndMatches();
         removeInfo();
     }
 
@@ -165,6 +166,23 @@ public class MainServlet extends HttpServlet {
             ejbRequest.addPlayer("P9", "T6");
             ejbRequest.addPlayer("P7", "T5");
 
+            // Matches, league L1
+            ejbRequest.createMatch("M1", "T1", "T2", 2, 1);
+            ejbRequest.createMatch("M2", "T2", "T5", 0, 0);
+            ejbRequest.createMatch("M3", "T5", "T1", 1, 3);
+            ejbRequest.createMatch("M4", "T2", "T1", 1, 1);
+            ejbRequest.createMatch("M5", "T5", "T2", 2, 0);
+            ejbRequest.createMatch("M6", "T1", "T5", 2, 2);
+
+            // Matches, league L2
+            ejbRequest.createMatch("M7", "T3", "T4", 78, 70);
+            ejbRequest.createMatch("M8", "T4", "T3", 85, 80);
+
+            // Matches, league L3
+            ejbRequest.createMatch("M9", "T6", "T7", 1, 0);
+            ejbRequest.createMatch("M10", "T7", "T8", 2, 2);
+            ejbRequest.createMatch("M11", "T8", "T6", 0, 3);
+
         } catch (Exception ex) {
             printer.println("Caught an exception: " + ex.getClass() + " : " + ex.getMessage());
             ex.printStackTrace(printer);
@@ -287,6 +305,20 @@ public class MainServlet extends HttpServlet {
             sportList = ejbRequest.getSportsOfPlayer("P28");
             printDetailsList(sportList);
             printer.println();
+
+        } catch (Exception ex) {
+            printer.println("Caught an exception: " + ex.getClass() + " : " + ex.getMessage());
+            ex.printStackTrace(printer);
+        }
+    }
+
+    private void getStandingsAndMatches() {
+        try {
+            printer.println("Clasamentul ligii L1: ");
+            printDetailsList(ejbRequest.getLeagueStandings("L1"));
+
+            printer.println("Meciurile echipei T1: ");
+            printDetailsList(ejbRequest.getMatchesOfTeam("T1"));
 
         } catch (Exception ex) {
             printer.println("Caught an exception: " + ex.getClass() + " : " + ex.getMessage());

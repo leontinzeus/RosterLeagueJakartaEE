@@ -442,6 +442,10 @@ public class RequestBean implements Request, Serializable {
         try {
             Team team = em.find(Team.class, teamId);
 
+            em.createQuery("DELETE FROM Match m WHERE m.homeTeam = :team OR m.awayTeam = :team")
+                    .setParameter("team", team)
+                    .executeUpdate();
+
             Collection<Player> players = team.getPlayers();
             for (Player player : players) {
                 player.dropTeam(team);
@@ -512,9 +516,96 @@ public class RequestBean implements Request, Serializable {
 
     @Override
     public void clearAllEntities() {
+        em.createQuery("DELETE FROM Match").executeUpdate();
         em.createQuery("DELETE FROM Player").executeUpdate();
         em.createQuery("DELETE FROM Team").executeUpdate();
         em.createQuery("DELETE FROM League").executeUpdate();
+    }
+
+    @Override
+    public void createMatch(String id, String homeTeamId, String awayTeamId, int homeScore, int awayScore) {
+        logger.info("createMatch");
+        try {
+            Team homeTeam = em.find(Team.class, homeTeamId);
+            Team awayTeam = em.find(Team.class, awayTeamId);
+            em.persist(new Match(id, homeTeam, awayTeam, homeScore, awayScore));
+        } catch (Exception ex) {
+            throw new EJBException(ex);
+        }
+    }
+
+    @Override
+    public List<StandingDetails> getLeagueStandings(String leagueId) {
+        logger.info("getLeagueStandings");
+        List<StandingDetails> standings = new ArrayList<>();
+        try {
+            League league = em.find(League.class, leagueId);
+            for (Team team : league.getTeams()) {
+                int played = 0;
+                int points = 0;
+                List<Match> matches = findMatchesOfTeam(team);
+                for (Match match : matches) {
+                    boolean isHome = match.getHomeTeam().getId().equals(team.getId());
+                    int scored = isHome ? match.getHomeScore() : match.getAwayScore();
+                    int conceded = isHome ? match.getAwayScore() : match.getHomeScore();
+                    played++;
+                    if (scored > conceded) {
+                        points += 3;
+                    } else if (scored == conceded) {
+                        points += 1;
+                    }
+                }
+                standings.add(new StandingDetails(team.getName(), played, points));
+            }
+        } catch (Exception ex) {
+            throw new EJBException(ex);
+        }
+        standings.sort((a, b) -> Integer.compare(b.getPoints(), a.getPoints()));
+        return standings;
+    }
+
+    @Override
+    public List<MatchDetails> getMatchesOfTeam(String teamId) {
+        logger.info("getMatchesOfTeam");
+        List<MatchDetails> detailsList = new ArrayList<>();
+        try {
+            Team team = em.find(Team.class, teamId);
+            for (Match match : findMatchesOfTeam(team)) {
+                detailsList.add(new MatchDetails(match.getId(), match.getHomeTeam().getName(),
+                        match.getAwayTeam().getName(), match.getHomeScore(), match.getAwayScore()));
+            }
+        } catch (Exception ex) {
+            throw new EJBException(ex);
+        }
+        return detailsList;
+    }
+
+    @Override
+    public List<LeagueDetails> getAllLeagues() {
+        logger.info("getAllLeagues");
+        List<LeagueDetails> detailsList = new ArrayList<>();
+        List<League> leagues = em.createQuery("SELECT l FROM League l ORDER BY l.id", League.class).getResultList();
+        for (League league : leagues) {
+            detailsList.add(new LeagueDetails(league.getId(), league.getName(), league.getSport()));
+        }
+        return detailsList;
+    }
+
+    @Override
+    public List<TeamDetails> getAllTeams() {
+        logger.info("getAllTeams");
+        List<TeamDetails> detailsList = new ArrayList<>();
+        List<Team> teams = em.createQuery("SELECT t FROM Team t ORDER BY t.name", Team.class).getResultList();
+        for (Team team : teams) {
+            detailsList.add(new TeamDetails(team.getId(), team.getName(), team.getCity()));
+        }
+        return detailsList;
+    }
+
+    private List<Match> findMatchesOfTeam(Team team) {
+        return em.createQuery("SELECT m FROM Match m WHERE m.homeTeam = :team OR m.awayTeam = :team ORDER BY m.id", Match.class)
+                .setParameter("team", team)
+                .getResultList();
     }
 
     private List<PlayerDetails> copyPlayersToDetails(List<Player> players) {
